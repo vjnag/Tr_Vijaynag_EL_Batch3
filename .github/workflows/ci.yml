@@ -86,20 +86,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download production model release
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install model training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-serve.txt
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install pandas scikit-learn pyyaml datasets mlflow
+
+      - name: Prepare and train production model
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MLFLOW_TRACKING_URI: sqlite:////tmp/ticketrouter-mlflow.db
         run: |
-          gh release download model-v1.0.0 \
-            --repo "$GITHUB_REPOSITORY" \
-            --pattern "ticketrouter-model-v1.zip" \
-            --dir release
-
-      - name: Extract production model
-        run: |
-          mkdir -p models
-          unzip -o release/ticketrouter-model-v1.zip -d models
-
+          python -m src.prepare
+          python -m src.train
           test -f models/config.json
           test -f models/model.pt
           test -f models/featurizer.json
